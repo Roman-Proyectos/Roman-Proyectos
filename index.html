@@ -1272,4 +1272,93 @@ $("ok").onclick=()=>entrar();$("nombre").onkeydown=e=>{if(e.key==="Enter")entrar
 /* Arranque */
 try{const s=JSON.parse(localStorage.getItem("miia"));if(s){s.d.forEach(([w,d])=>{dic.set(w,d);palabra(w)});frases=s.f;leer(s.f.join(" "))}}catch(e){}
 pintar();ciclo();
-</script></body></html>
+</script>import random
+
+class SnakeEnv:
+    def __init__(self, width=10, height=10):
+        self.width = width
+        self.height = height
+        # Acciones: 0=Arriba, 1=Abajo, 2=Izquierda, 3=Derecha
+        self.moves = {0: (0, -1), 1: (0, 1), 2: (-1, 0), 3: (1, 0)}
+        self.reset()
+
+    def reset(self):
+        mid_x, mid_y = self.width // 2, self.height // 2
+        self.snake = [(mid_x, mid_y)]
+        self.direction = 3
+        self.score = 0
+        self.steps = 0
+        self.done = False
+        self._place_food()
+        return self.get_state()
+
+    def _place_food(self):
+        while True:
+            food = (random.randint(0, self.width - 1), random.randint(0, self.height - 1))
+            if food not in self.snake:
+                self.food = food
+                break
+
+    def get_state(self):
+        # Estado compacto: cabeza, comida y peligros alrededor
+        hx, hy = self.snake[0]
+        fx, fy = self.food
+        return (
+            hx, hy,
+            fx - hx, fy - hy,
+            int((hx, hy - 1) in self.snake or hy - 1 < 0),             # peligro arriba
+            int((hx, hy + 1) in self.snake or hy + 1 >= self.height),  # peligro abajo
+            int((hx - 1, hy) in self.snake or hx - 1 < 0),             # peligro izq
+            int((hx + 1, hy) in self.snake or hx + 1 >= self.width),   # peligro der
+        )
+
+    def step(self, action):
+        if self.done:
+            return self.get_state(), 0, True
+
+        # Evita girar 180 grados sobre sí misma
+        opposites = {0: 1, 1: 0, 2: 3, 3: 2}
+        if action != opposites[self.direction]:
+            self.direction = action
+
+        dx, dy = self.moves[self.direction]
+        hx, hy = self.snake[0]
+        new_head = (hx + dx, hy + dy)
+        self.steps += 1
+
+        # Colisión con pared o cuerpo
+        if (
+            new_head[0] < 0 or new_head[0] >= self.width or
+            new_head[1] < 0 or new_head[1] >= self.height or
+            new_head in self.snake
+        ):
+            self.done = True
+            return self.get_state(), -10, True
+
+        self.snake.insert(0, new_head)
+
+        if new_head == self.food:
+            self.score += 1
+            reward = 10
+            self._place_food()
+        else:
+            self.snake.pop()
+            reward = -0.1  # Penalización leve para evitar vueltas infinitas
+
+        return self.get_state(), reward, False
+
+
+# Ejemplo de uso con un agente aleatorio
+if __name__ == "__main__":
+    env = SnakeEnv(width=10, height=10)
+    state = env.reset()
+    total_reward = 0
+
+    for _ in range(50):
+        action = random.randint(0, 3)
+        state, reward, done = env.step(action)
+        total_reward += reward
+        if done:
+            break
+
+    print(f"Puntaje: {env.score} | Recompensa total: {total_reward:.1f} | Terminó: {env.done}")</body></html>
